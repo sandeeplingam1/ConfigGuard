@@ -19,6 +19,32 @@ Rules specify a unique `id`, `scope` (a top-level command/stanza pattern, or `*`
 
 The parser handles an indentation-based subset of IOS-like configurations. It is not a vendor-complete grammar and does not evaluate effective device behavior. Use synthetic configurations; keep production files and secrets out of Git.
 
+## Change impact review
+
+The JSON report compares policy outcomes against the baseline as well as the
+candidate, without revealing matched stanza names or command text:
+
+| Transition | Meaning |
+| --- | --- |
+| `introduced` | Baseline passes, candidate fails |
+| `resolved` | Baseline fails, candidate passes |
+| `persistent` | Both fail |
+| `unchanged_pass` | Both pass |
+
+Each finding also includes a `scope_delta` with the number of matching
+scopes added or removed, new and cleared violating scopes, and whether a
+required scope is absent. A cleared violation may result from removing a
+stanza, not fixing its configuration; inspect the removed-scope count.
+The summary counts rule transitions, not unique devices or interfaces.
+Policy IDs are supplied by the caller: use non-sensitive identifiers.
+
+In the included lab example, enabling one disabled port introduces two
+policy violations. The command returns exit code 1 and reports one added
+and one removed configuration command.
+
+Existing candidate-based gating remains unchanged: any failed candidate
+rule returns exit code 1, even if the same rule failed in the baseline.
+
 ## Roadmap
 
 - Vendor-specific parsing adapters and policy templates.
