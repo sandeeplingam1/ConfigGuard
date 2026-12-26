@@ -31,12 +31,20 @@ def parse_config(text):
     return commands
 
 
+def evaluate_rule(commands, scope, command, mode):
+    """Return matched and violating scopes, including missing required scope."""
+    matched = {context for context, _ in commands if fnmatchcase(context, scope)}
+    present = {context for context in matched if commands[(context, command)]}
+    violations = matched - present if mode == "require" else present
+    missing = mode == "require" and not matched
+    return matched, present, violations, missing
+
+
 def assess(baseline, candidate, policy):
     before, after = parse_config(baseline), parse_config(candidate)
     if not isinstance(policy, dict) or not isinstance(policy.get("rules"), list):
         raise ValueError("policy requires a rules array")
     results, ids = [], set()
-    contexts = {scope for scope, _ in after}
     for rule in policy["rules"]:
         if not isinstance(rule, dict):
             raise ValueError("invalid rule")
@@ -47,17 +55,37 @@ def assess(baseline, candidate, policy):
             raise ValueError("duplicate rule ID or unsupported mode")
         ids.add(rule_id)
         command = normalized(command)
-        matched = [c for c in contexts if fnmatchcase(c, scope)]
-        present = sum(1 for context in matched if after[(context, command)])
-        if mode == "require":
-            passed = bool(matched) and present == len(matched)
+        old_matched, _, old_bad, old_missing = evaluate_rule(before, scope, command, mode)
+        matched, present, bad, missing = evaluate_rule(after, scope, command, mode)
+        baseline_passed = not old_bad and not old_missing
+        passed = not bad and not missing
+        if baseline_passed and not passed:
+            transition = "introduced"
+        elif not baseline_passed and passed:
+            transition = "resolved"
+        elif passed:
+            transition = "unchanged_pass"
         else:
-            passed = present == 0
-        results.append({"id": rule_id, "mode": mode, "scopes_checked": len(matched),
-                        "scopes_with_command": present, "passed": passed})
+            transition = "persistent"
+        results.append({
+            "id": rule_id, "mode": mode, "scopes_checked": len(matched),
+            "scopes_with_command": len(present), "passed": passed,
+            "baseline_passed": baseline_passed, "transition": transition,
+            "scope_delta": {
+                "added": len(matched - old_matched),
+                "removed": len(old_matched - matched),
+                "new_violating": len(bad - old_bad),
+                "cleared_violating": len(old_bad - bad),
+                "baseline_missing_required_scope": old_missing,
+                "candidate_missing_required_scope": missing,
+            },
+        })
+    summary = {key: sum(f["transition"] == key for f in results)
+               for key in ("introduced", "resolved", "persistent", "unchanged_pass")}
     return {
         "drift": {"added": sum((after - before).values()), "removed": sum((before - after).values())},
         "findings": results,
+        "policy_summary": summary,
         "passed": all(finding["passed"] for finding in results),
     }
 
