@@ -1,0 +1,16 @@
+{
+  "rules": [
+    {
+      "id": "LAB_PORTS_DISABLED",
+      "scope": "interface Ethernet*",
+      "command": "shutdown",
+      "mode": "require"
+    },
+    {
+      "id": "LAB_PORTS_NOT_ENABLED",
+      "scope": "interface Ethernet*",
+      "command": "no shutdown",
+      "mode": "forbid"
+    }
+  ]
+}
