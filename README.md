@@ -4,7 +4,7 @@ An offline network-configuration review prototype. Compare a baseline with a can
 
 ## Quick start
 
-Requires Python 3.10+.
+Compatible with Python 3.10+; use a supported Python 3.11+ release. CI tests Python 3.11 and 3.12.
 
 ```sh
 python configguard.py examples/baseline.cfg examples/candidate.cfg examples/policy.json
